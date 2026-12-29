@@ -28,6 +28,7 @@ Commands:
   keygen                      Generates an RSA public/private key pair for BOM signing
   merge                       Merge two or more BOMs
   sign                        Sign a BOM or file
+  srac                        Validate and correlate an SRAC sidecar
   validate                    Validate a BOM
   verify                      Verify signatures in a BOM
 ```
@@ -271,6 +272,45 @@ Options:
 
 Validate BOM and return non-zero exit code (handy for automatically "breaking" a build, etc)  
 `cyclonedx-cli validate --input-file sbom.xml --fail-on-errors`
+
+## SRAC Sidecar Commands
+
+The `srac` commands validate an externally authored SRAC JSON sidecar and correlate its assertions with a CycloneDX JSON BOM. The source BOM and sidecar are read-only inputs; the CLI writes a separate correlation report.
+
+```shell
+cyclonedx-cli srac validate --assertions product.srac.json
+cyclonedx-cli srac correlate --input-file product.cdx.json --assertions product.srac.json --output-file srac-enrichment.json
+```
+
+To check the sidecar against a digest received through a trusted channel, pass `--assertions-sha256 sha256:<64-hex-characters>` to either command. The report records SHA-256 digests for both input files.
+
+An assertion uses the sidecar contract below. Unknown fields are preserved in the report and are not interpreted by the CLI.
+
+```json
+{
+  "schemaVersion": "1.0",
+  "documentId": "urn:example:srac:product-a",
+  "assertions": [
+    {
+      "id": "SRAC-001",
+      "component": {
+        "bomRef": "component-ref-1",
+        "purl": "pkg:maven/org.example/controller@1.2.3",
+        "version": "1.2.3",
+        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "safetyRelevance": "safety-relevant",
+      "rationale": "Used in a safety-related function.",
+      "reviewStatus": "approved",
+      "evidence": ["urn:example:evidence:TEST-001"]
+    }
+  ]
+}
+```
+
+Correlation uses the strongest supplied identity: SHA-256 digest, then `bomRef`, then exact pURL. If more than one BOM component matches, the result is `ambiguous`; component names alone are never used. An assertion is `stale` when an otherwise resolved component has a different version or digest. A broken `bomRef`, malformed assertion, or conflicting identifiers is `invalid`; no target is `unmatched`.
+
+The report contains every source assertion and one of `matched`, `unmatched`, `ambiguous`, `invalid`, or `stale`. The command exits with a non-zero status if any assertion is not matched, while still writing the full report for inspection. It does not determine safety relevance, assign a classification, approve a decision, or modify the BOM.
 
 ## Verify Command
 

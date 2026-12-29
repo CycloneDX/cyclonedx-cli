@@ -48,6 +48,7 @@ namespace CycloneDX.Cli
             KeyGenCommand.Configure(rootCommand);
             MergeCommand.Configure(rootCommand);
             SignCommand.Configure(rootCommand);
+            SracCommand.Configure(rootCommand);
             ValidateCommand.Configure(rootCommand);
             VerifyCommand.Configure(rootCommand);
 
